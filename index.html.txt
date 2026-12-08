@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Video Studio - استوديو الفيديو الذكي</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-950 text-white h-screen flex flex-col font-sans">
+
+    <!-- الهيدر -->
+    <header class="bg-gray-900 border-b border-gray-800 px-6 py-4 flex justify-between items-center">
+        <div class="flex items-center gap-3">
+            <span class="text-2xl">🎬</span>
+            <h1 class="text-xl font-bold bg-gradient-to-l from-blue-400 to-purple-500 bg-clip-text text-transparent">
+                AI Video Studio
+            </h1>
+        </div>
+        <span class="text-xs bg-gray-800 text-gray-300 border border-gray-700 px-3 py-1 rounded-full">
+            Google Gemini + Veo
+        </span>
+    </header>
+
+    <!-- المحتوى الرئيسي -->
+    <main class="flex-1 flex flex-col md:flex-row overflow-hidden">
+        
+        <!-- القسم الأيمن: الشات والتحكم -->
+        <div class="w-full md:w-1/2 flex flex-col border-l border-gray-800 bg-gray-900/50">
+            
+            <!-- أزرار اختيار الوضع -->
+            <div class="p-3 bg-gray-900 border-b border-gray-800 flex gap-2">
+                <button id="mode-edit" onclick="setMode('edit')"
+                    class="flex-1 py-2 px-4 rounded-lg font-bold text-sm bg-blue-600 text-white transition">
+                    ✂️ مونتاج فيديو موجود
+                </button>
+                <button id="mode-generate" onclick="setMode('generate')"
+                    class="flex-1 py-2 px-4 rounded-lg font-bold text-sm bg-gray-800 text-gray-400 hover:bg-gray-700 transition">
+                    ✨ تصميم فيديو من الصفر
+                </button>
+            </div>
+
+            <!-- منطقة الرسائل -->
+            <div id="chat-box" class="flex-1 p-4 overflow-y-auto space-y-4">
+                <div class="bg-gray-800/80 border border-gray-700 p-4 rounded-xl max-w-md">
+                    <p id="welcome-msg" class="text-sm text-gray-200 leading-relaxed">
+                        أهلاً بيك في استوديو الذكاء الاصطناعي! 👋<br>
+                        ارفع الفيديو بتاعك على الشمال، واكتبلي أمر المونتاج هنا (مثلاً: <b>"قص من الثانية 2 لـ 10"</b>، <b>"خليه أبيض وأسود"</b>، أو <b>"اكتب عليه أهلاً بكم"</b>).
+                    </p>
+                </div>
+            </div>
+
+            <!-- مربع الكتابة -->
+            <div class="p-4 bg-gray-900 border-t border-gray-800">
+                <form id="chat-form" class="flex gap-2">
+                    <input type="text" id="prompt-input" placeholder="اكتب أمر المونتاج هنا..." required
+                        class="flex-1 bg-gray-800 border border-gray-700 text-white rounded-xl px-4 py-3 focus:outline-none focus:border-blue-500">
+                    <button type="submit" id="send-btn"
+                        class="bg-blue-600 hover:bg-blue-700 px-6 py-3 rounded-xl font-bold transition whitespace-nowrap">
+                        تنفيذ 🚀
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- القسم الأيسر: المعاينة والتحميل -->
+        <div class="w-full md:w-1/2 p-6 flex flex-col items-center justify-center bg-gray-950">
+            <div class="w-full max-w-lg bg-gray-900 border border-gray-800 rounded-2xl p-5 shadow-2xl">
+                
+                <!-- قسم رفع الفيديو (يظهر في وضع المونتاج فقط) -->
+                <div id="upload-section" class="mb-4">
+                    <label class="block text-sm font-medium text-gray-400 mb-2">ارفع الفيديو الخام للتعديل:</label>
+                    <input type="file" id="video-upload" accept="video/*"
+                        class="block w-full text-sm text-gray-400 file:ml-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-sm file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-700 cursor-pointer">
+                </div>
+
+                <!-- شاشة عرض الفيديو -->
+                <div class="aspect-video bg-black rounded-xl overflow-hidden flex items-center justify-center border border-gray-800 relative">
+                    <video id="video-player" controls class="w-full h-full hidden"></video>
+                    <p id="placeholder-text" class="text-gray-600 text-sm text-center px-4">
+                        النتيجة النهائية للفيديو هتظهر هنا
+                    </p>
+                </div>
+
+                <!-- زرار التحميل -->
+                <a id="download-btn" href="#" download="AI_Studio_Video.mp4"
+                    class="hidden mt-4 w-full block text-center bg-emerald-600 hover:bg-emerald-700 py-3 rounded-xl font-bold transition">
+                    تحميل الفيديو بجودة عالية ⬇️
+                </a>
+            </div>
+        </div>
+
+    </main>
+
+    <script>
+        let currentMode = 'edit';
+        let selectedFile = null;
+
+        const videoUpload = document.getElementById('video-upload');
+        const videoPlayer = document.getElementById('video-player');
+        const placeholderText = document.getElementById('placeholder-text');
+        const chatForm = document.getElementById('chat-form');
+        const promptInput = document.getElementById('prompt-input');
+        const chatBox = document.getElementById('chat-box');
+        const sendBtn = document.getElementById('send-btn');
+        const downloadBtn = document.getElementById('download-btn');
+        const uploadSection = document.getElementById('upload-section');
+        const welcomeMsg = document.getElementById('welcome-msg');
+
+        // التبديل بين وضع المونتاج ووضع التصميم من الصفر
+        function setMode(mode) {
+            currentMode = mode;
+            const btnEdit = document.getElementById('mode-edit');
+            const btnGen = document.getElementById('mode-generate');
+
+            if (mode === 'edit') {
+                btnEdit.className = "flex-1 py-2 px-4 rounded-lg font-bold text-sm bg-blue-600 text-white transition";
+                btnGen.className = "flex-1 py-2 px-4 rounded-lg font-bold text-sm bg-gray-800 text-gray-400 hover:bg-gray-700 transition";
+                uploadSection.classList.remove('hidden');
+                promptInput.placeholder = "اكتب أمر المونتاج (مثلاً: قص أول 5 ثواني)...";
+                welcomeMsg.innerHTML = 'وضع المونتاج مفعل ✂️: ارفع الفيديو على الشمال واكتب تعديلاتك هنا.';
+            } else {
+                btnGen.className = "flex-1 py-2 px-4 rounded-lg font-bold text-sm bg-purple-600 text-white transition";
+                btnEdit.className = "flex-1 py-2 px-4 rounded-lg font-bold text-sm bg-gray-800 text-gray-400 hover:bg-gray-700 transition";
+                uploadSection.classList.add('hidden');
+                promptInput.placeholder = "اوصف الفيديو اللي عايز تصممه (مثلاً: رائد فضاء بيمشي في شوارع القاهرة ليلاً)...";
+                welcomeMsg.innerHTML = 'وضع التصميم الذكي مفعل ✨: اوصف أي مشهد في خيالك وهحوله لفيديو فوراً!';
+            }
+        }
+
+        videoUpload.addEventListener('change', (e) => {
+            selectedFile = e.target.files[0];
+            if (selectedFile) {
+                videoPlayer.src = URL.createObjectURL(selectedFile);
+                videoPlayer.classList.remove('hidden');
+                placeholderText.classList.add('hidden');
+                downloadBtn.classList.add('hidden');
+            }
+        });
+
+        function appendMessage(text, isUser = false) {
+            const div = document.createElement('div');
+            div.className = isUser 
+                ? 'bg-blue-600 p-3.5 rounded-xl max-w-md mr-auto text-sm text-white shadow' 
+                : 'bg-gray-800 border border-gray-700 p-3.5 rounded-xl max-w-md text-sm text-gray-200 whitespace-pre-line';
+            div.innerText = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        chatForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (currentMode === 'edit' && !selectedFile) {
+                alert('ارفع فيديو الأول عشان أعمله مونتاج!');
+                return;
+            }
+
+            const prompt = promptInput.value;
+            appendMessage(prompt, true);
+            promptInput.value = '';
+            sendBtn.disabled = true;
+            sendBtn.innerText = currentMode === 'generate' ? 'جاري التصميم (قد يستغرق دقيقة)... ⏳' : 'جاري المونتاج... ⏳';
+
+            const formData = new FormData();
+            formData.append('mode', currentMode);
+            formData.append('prompt', prompt);
+            if (currentMode === 'edit' && selectedFile) {
+                formData.append('video', selectedFile);
+            }
+
+            try {
+                const response = await fetch('/process-video/', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+
+                if (data.status === 'success') {
+                    appendMessage(data.reply, false);
+                    const newUrl = `${data.video_url}?t=${new Date().getTime()}`;
+                    videoPlayer.src = newUrl;
+                    videoPlayer.classList.remove('hidden');
+                    placeholderText.classList.add('hidden');
+                    videoPlayer.play();
+                    
+                    downloadBtn.href = newUrl;
+                    downloadBtn.classList.remove('hidden');
+                } else {
+                    appendMessage('❌ ' + data.message, false);
+                }
+            } catch (error) {
+                appendMessage('❌ حصل خطأ في الاتصال بالسيرفر.', false);
+            } finally {
+                sendBtn.disabled = false;
+                sendBtn.innerText = 'تنفيذ 🚀';
+            }
+        });
+    </script>
+</body>
+</html>
